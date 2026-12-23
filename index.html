@@ -424,8 +424,8 @@ async function openTranscript(notePath) {
 }
 function askToken(msg) {
   const st = $("st"); st.style.display = "";
-  st.innerHTML = `<b>Entrar no Cérebro</b><span>${msg ? esc(msg) + "<br>" : ""}Cole a sua chave do GitHub (somente leitura no repositório cerebro). Ela fica salva só neste navegador.</span>
-  <form id="tkf" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><input id="tk" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Chave do GitHub" style="height:44px;padding:0 12px;border:1px solid var(--line);background:var(--bg2);border-radius:3px;font-size:16px;width:min(320px,80vw)"><button class="btn mono" type="submit">Entrar</button></form>
+  st.innerHTML = `<b>Entrar no Cérebro</b><span>${msg ? esc(msg) + "<br>" : ""}Cole a sua chave do GitHub (somente leitura no repositório cerebro). Ela fica salva neste navegador, e o Chrome pode guardar no gerenciador de senhas para preencher sozinho nos outros aparelhos.</span>
+  <form id="tkf" method="post" action="#" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><input type="text" name="username" autocomplete="username" value="Cérebro (GitHub)" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0"><input id="tk" name="password" type="password" autocomplete="current-password" placeholder="github_pat_…" aria-label="Chave do GitHub" style="height:44px;padding:0 12px;border:1px solid var(--line);background:var(--bg2);border-radius:3px;font-size:16px;width:min(320px,80vw)"><button class="btn mono" type="submit">Entrar</button></form>
   <p style="font-size:13px;margin-top:12px"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--acc)">Criar a chave no GitHub</a>: acesso só ao repositório <strong>cerebro</strong>, permissão <strong>Contents: Read-only</strong>.</p>`;
   $("tkf").onsubmit = ev => { ev.preventDefault(); token = $("tk").value.trim(); if (!token) return; try { localStorage.setItem(TK, token); } catch (e) {} load(true); };
 }
