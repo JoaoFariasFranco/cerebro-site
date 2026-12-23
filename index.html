@@ -276,13 +276,16 @@ function fit() {
   if (fitted || !graph.nodes.length) return; fitted = true;
   const b = $("g").getBoundingClientRect(), xs = graph.nodes.map(d => d.x), ys = graph.nodes.map(d => d.y);
   const x0 = Math.min(...xs) - 40, x1 = Math.max(...xs) + 200, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40;
-  const k = Math.max(.3, Math.min(1.5, .85 * Math.min(b.width / (x1 - x0), (b.height - 60) / (y1 - y0))));
+  const k = Math.max(.2, Math.min(1.5, .85 * Math.min(b.width / (x1 - x0), (b.height - 60) / (y1 - y0))));
   svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity.scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2 + 10));
 }
-function labels(k) { kNow = k; gN.selectAll("g.nd text").style("display", d => (k > .7 || d.deg >= 3 || d.id === sel) ? null : "none"); }
+function labels(k) { kNow = k; gN.selectAll("g.nd text").style("display", d => showLabel(d, k) ? null : "none"); }
+let near = new Set();
+function showLabel(d, k) { if (d.id === sel || near.has(d.id)) return true; if (graph.nodes.length < 80) return k > .7 || d.deg >= 3; return k > 1.8 || d.deg * k >= 9; }
 function neigh(id) { const s = new Set([id]); for (const l of graph.links) { const a = l.source.id || l.source, b = l.target.id || l.target; if (a === id) s.add(b); if (b === id) s.add(a); } return s; }
 function hover(id) {
   const focus = id || null;
+  near = focus ? neigh(focus) : new Set(); labels(kNow);
   if (!focus) { gN.selectAll("g.nd").classed("dim", false); gL.selectAll("line").classed("dim", false); highlight(); return; }
   const s = neigh(focus);
   gN.selectAll("g.nd").classed("dim", d => !s.has(d.id));
