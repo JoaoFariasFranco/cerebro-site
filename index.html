@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cérebro</title>
+<meta name="description" content="Visualizador privado de um vault de notas em Markdown guardado num repositório do GitHub, no estilo da visão de grafo do Obsidian. Mostra as notas como pontos ligados pelos links entre elas, com busca, leitura da nota, conexões, histórico de versões e atividade recente. Fundo escuro de mapa estelar com rótulos em fonte mono.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f2ec,#0e0f13);--bg2:light-dark(#ece8df,#15171d);--ink:light-dark(#15161a,#ebe7df);--mut:light-dark(#62666e,#8f949c);--line:light-dark(#d9d3c7,#262932);--acc:#ff6f59;
+--c-conversas:light-dark(#2f6fd8,#5b9bff);--c-projetos:light-dark(#b9771a,#e8a33d);--c-temas:light-dark(#1f8f83,#3fc1b2);--c-pessoas:light-dark(#9a4fb3,#cf8ae6);--c-conhecimento:light-dark(#5f8a26,#a3cc5f);--c-anexos:light-dark(#7d7368,#a89f94);--c-sistema:light-dark(#8a8f98,#5d626b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px 24px;align-items:end;padding:18px clamp(16px,3vw,32px) 14px;border-bottom:1px solid var(--line)}
+h1{font:700 clamp(32px,4.4vw,52px)/1 "Space Grotesk",sans-serif;letter-spacing:-.035em;margin:0}
+.sub{font-size:12px;color:var(--mut);letter-spacing:.02em;margin-top:6px}
+.sub b{color:var(--ink);font-weight:500}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#q{width:min(320px,60vw);height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg2);border-radius:3px;font-size:16px}
+.btn{height:44px;padding:0 14px;border:1px solid var(--line);background:transparent;border-radius:3px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--ink)}
+@media(max-width:760px){header{grid-template-columns:minmax(0,1fr)}.tools{justify-content:flex-start}#q{flex:1;width:auto}}
+</style>
+<header>
+  <div>
+    <h1>Cérebro</h1>
+    <div class="sub mono" id="sub">JoaoFariasFranco/cerebro · conectando ao GitHub…</div>
+  </div>
+  <div></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Buscar nas notas" aria-label="Buscar nas notas" autocomplete="off">
+    <button class="btn mono" id="refresh" type="button">Atualizar</button>
+  </div>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);height:calc(100vh - 106px);min-height:520px}
+#gw{position:relative;border-right:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 40% 45%,var(--bg2),var(--bg) 70%)}
+#g{width:100%;height:100%;display:block;touch-action:none}
+#g .lk{stroke:var(--line);stroke-width:1.2}
+#g .lk.on{stroke:var(--acc);stroke-width:1.8}
+#g .nd circle{stroke:var(--bg);stroke-width:1.5;cursor:pointer}
+#g .nd.ghost circle{fill:transparent!important;stroke:var(--mut);stroke-dasharray:2 2}
+#g .nd text{font:11px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
+#g .nd.dim{opacity:.15}#g .lk.dim{opacity:.08}
+#g .nd.sel circle{stroke:var(--acc);stroke-width:3}
+#g .nd.hit circle{stroke:var(--acc);stroke-width:2.5}
+.cats{position:absolute;left:12px;bottom:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px}
+.cat{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);border-radius:3px;font:12px "IBM Plex Mono",monospace;cursor:pointer}
+.cat i{width:9px;height:9px;border-radius:50%;display:block}
+.cat.off{opacity:.4;text-decoration:line-through}
+#st{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;max-width:420px;padding:16px;font-size:14px;color:var(--mut)}
+#st strong{font-weight:600;color:var(--ink)}
+#st b{display:block;font:700 22px/1.2 "Space Grotesk",sans-serif;color:var(--ink);margin-bottom:6px}
+#st .bar{height:3px;background:var(--line);margin-top:12px}#st .bar i{display:block;height:100%;background:var(--acc);width:0}
+#st button{margin-top:12px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);height:auto}#gw{height:58vh;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+<main>
+<section id="gw" aria-label="Grafo de notas">
+  <svg id="g"></svg>
+  <div id="st"><b>Lendo o cérebro…</b><span id="stt">Conectando ao GitHub</span><div class="bar"><i id="stb"></i></div></div>
+  <div class="cats" id="cats"></div>
+</section>
+
+<style>
+aside{display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{flex:1;height:46px;border:0;background:none;border-bottom:2px solid transparent;cursor:pointer;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--mut);white-space:nowrap;padding:0 12px}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
+#pv{flex:1;overflow:auto;padding:22px clamp(16px,2.4vw,28px) 40px}
+.path{font:12px "IBM Plex Mono",monospace;color:var(--mut);word-break:break-all}
+.ttl{font:700 clamp(26px,2.6vw,34px)/1.08 "Space Grotesk",sans-serif;letter-spacing:-.025em;margin:6px 0 12px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.meta span{font:12px "IBM Plex Mono",monospace;border:1px solid var(--line);padding:2px 8px;border-radius:2px;color:var(--mut)}
+.meta span b{color:var(--ink);font-weight:500}
+.mdw{contain:paint;overflow:auto}
+.banner{border-left:3px solid var(--acc);background:var(--bg2);padding:10px 12px;font-size:14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid var(--line)}
+.list button{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;padding:11px 2px;cursor:pointer;min-height:44px}
+.list button:hover .nm{color:var(--acc)}
+.list .dot{width:9px;height:9px;border-radius:50%;align-self:center}
+.list .nm{font-weight:500}
+.list .dt{font:12px "IBM Plex Mono",monospace;color:var(--mut);white-space:nowrap}
+.list .ms{grid-column:2/4;font-size:13px;color:var(--mut)}
+.sec{font:12px "IBM Plex Mono",monospace;color:var(--mut);margin:22px 0 4px;letter-spacing:.04em}
+.empty{color:var(--mut);font-size:14px}
+.ia{font:11px "IBM Plex Mono",monospace;padding:1px 6px;border:1px solid var(--line);border-radius:2px;margin-right:6px;color:var(--ink)}
+.diff{font:12.5px/1.5 "IBM Plex Mono",monospace;white-space:pre-wrap;word-break:break-word;border:1px solid var(--line);padding:10px;margin-top:10px}
+.diff .a{background:color-mix(in srgb,#3fc1b2 22%,transparent);display:block}
+.diff .d{background:color-mix(in srgb,#ff6f59 22%,transparent);display:block;text-decoration:line-through}
+.diff .s{color:var(--mut);display:block}
+</style>
+<aside>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-t="nota" aria-selected="true">Nota</button>
+    <button class="tab" role="tab" data-t="conexoes" aria-selected="false">Conexões</button>
+    <button class="tab" role="tab" data-t="versoes" aria-selected="false">Versões</button>
+    <button class="tab" role="tab" data-t="atividade" aria-selected="false">Atividade</button>
+  </div>
+  <div id="pv"><p class="empty">Clique num ponto do grafo para abrir a nota.</p></div>
+</aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>
+{
+const SERVER = "GitHub MCP Server", OWNER = "JoaoFariasFranco", REPO = "cerebro";
+const CATS = [["conversas","Conversas"],["projetos","Projetos"],["temas","Temas"],["pessoas","Pessoas"],["conhecimento","Conhecimento"],["anexos","Anexos"],["sistema","Sistema"]];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let mcp = null, notes = new Map(), byKey = new Map(), graph = {nodes:[], links:[]}, sel = null, tab = "nota", off = new Set(["sistema"]), lastLoad = 0, loading = false, oldView = null;
+
+// ---------- chave de acesso (fica só neste navegador) ----------
+const TK = "cerebro-token";
+let token = ""; try { token = localStorage.getItem(TK) || ""; } catch (e) {}
+// ---------- cache local (conteúdo por sha) em IndexedDB ----------
+let dbp = null;
+function idb() { if (dbp) return dbp; dbp = new Promise(res => { try { const r = indexedDB.open("cerebro", 1); r.onupgradeneeded = () => r.result.createObjectStore("blobs"); r.onsuccess = () => res(r.result); r.onerror = () => res(null); } catch (e) { res(null); } }); return dbp; }
+async function cget(keys) { const db = await idb(); if (!db) return {}; return new Promise(res => { const out = {}, tx = db.transaction("blobs"), st = tx.objectStore("blobs"); keys.forEach(k => { const q = st.get(k); q.onsuccess = () => { if (q.result != null) out[k] = q.result; }; }); tx.oncomplete = () => res(out); tx.onerror = () => res(out); }); }
+async function cput(obj) { const db = await idb(); if (!db) return; return new Promise(res => { const tx = db.transaction("blobs", "readwrite"), st = tx.objectStore("blobs"); for (const k in obj) st.put(obj[k], k); tx.oncomplete = res; tx.onerror = res; }); }
+let cache = {};
+// ---------- GitHub API ----------
+async function gh(path, opts = {}) {
+  const r = await fetch("https://api.github.com" + path, Object.assign({}, opts, {headers: Object.assign({"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}, opts.headers || {})}));
+  if (r.status === 401 || r.status === 403 || r.status === 404) { const e = new Error(r.status === 401 ? "Chave inválida ou vencida." : r.status === 404 ? "A chave não enxerga o repositório cerebro." : "Acesso negado ou limite da API atingido."); e.code = "http_" + r.status; throw e; }
+  if (!r.ok) { const e = new Error("GitHub respondeu " + r.status); e.code = "http_" + r.status; throw e; }
+  return r;
+}
+async function gql(query) {
+  const r = await gh("/graphql", {method: "POST", body: JSON.stringify({query})});
+  const j = await r.json(); if (j.errors && !j.data) throw new Error(j.errors[0].message); return j.data;
+}
+const enc = p => p.split("/").map(encodeURIComponent).join("/");
+const getFile = async (path, sha) => (await gh(`/repos/${OWNER}/${REPO}/contents/${enc(path)}` + (sha ? `?ref=${sha}` : ""), {headers: {"Accept": "application/vnd.github.raw"}})).text();
+const commits = async (path, n) => (await gh(`/repos/${OWNER}/${REPO}/commits?per_page=${n}` + (path ? `&path=${encodeURIComponent(path)}` : ""))).json();
+async function blobs(shas, onProgress) {
+  const out = {}, B = 50; let done = 0;
+  for (let i = 0; i < shas.length; i += B) {
+    const part = shas.slice(i, i + B);
+    const q = `{repository(owner:"${OWNER}",name:"${REPO}"){` + part.map((s, k) => `b${k}:object(oid:"${s}"){...on Blob{text isTruncated}}`).join(" ") + `}}`;
+    const d = await gql(q);
+    for (let k = 0; k < part.length; k++) { const o = d.repository["b" + k]; out[part[k]] = o && o.text != null ? o.text : ""; }
+    done += part.length; onProgress && onProgress(done, shas.length);
+  }
+  return out;
+}
+let headSha = "";
+async function pool(items, n, fn) { let i = 0; await Promise.all(Array.from({length:Math.min(n, items.length)}, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } })); }
+
+// ---------- parsing ----------
+const isSystem = p => !p.includes("/") || p.startsWith("_modelos/") || /\/_sobre esta pasta\.md$/.test(p);
+const catOf = p => isSystem(p) ? "sistema" : (CATS.find(c => p.startsWith(c[0] + "/")) || ["sistema"])[0];
+const base = p => p.split("/").pop().replace(/\.md$/i, "");
+const keyOf = s => s.trim().replace(/\.md$/i, "").toLowerCase();
+function splitFM(txt) {
+  const m = txt.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+  if (!m) return {fm:{}, body:txt};
+  const fm = {};
+  for (const l of m[1].split(/\r?\n/)) { const k = l.match(/^([\w-]+):\s*(.*?)\s*(#.*)?$/); if (k) fm[k[1]] = k[2]; }
+  return {fm, body:txt.slice(m[0].length)};
+}
+const WL = /(!?)\[\[([^\]|#\n]+)(#[^\]|\n]*)?(?:\|([^\]\n]+))?\]\]/g;
+function resolve(name) { const k = keyOf(name); return byKey.get(k) || byKey.get(k.split("/").pop()) || null; }
+const isTr = t => /\(transcrição\)\s*$/i.test(t);
+const trURL = notePath => "https://github.com/" + OWNER + "/" + REPO + "/blob/main/" + encodeURI(notePath.replace(/^conversas\//, "conversas/_transcricoes/").replace(/\.md$/i, " (transcrição).md"));
+function linksIn(body) { const out = []; let m; WL.lastIndex = 0; while ((m = WL.exec(body))) if (!isTr(m[2])) out.push(m[2].trim()); return out; }
+function titleOf(n) { const h = n.body.match(/^#\s+(.+)$/m); return h ? h[1].trim() : base(n.path); }
+
+// ---------- carga ----------
+async function load(manual) {
+  if (loading || !token) return; loading = true;
+  $("refresh").textContent = "Atualizando…";
+  const first = notes.size === 0;
+  try {
+    if (first) status("Lendo o cérebro…", "Listando arquivos", 0);
+    const head = await (await gh(`/repos/${OWNER}/${REPO}/commits/main`)).json();
+    if (!manual && head.sha === headSha && notes.size) { lastLoad = Date.now(); return; }
+    headSha = head.sha;
+    const tree = await (await gh(`/repos/${OWNER}/${REPO}/git/trees/${head.commit.tree.sha}?recursive=1`)).json();
+    const files = tree.tree.filter(e => e.type === "blob" && /\.md$/i.test(e.path) && !e.path.startsWith("conversas/_transcricoes/")).map(e => ({path:e.path, name:e.path.split("/").pop(), sha:e.sha}));
+    const have = await cget(files.map(f => f.sha)); cache = have;
+    const need = files.filter(f => cache[f.sha] == null).map(f => f.sha);
+    if (need.length) { const got = await blobs(need, (d, t) => { if (first) status("Lendo o cérebro…", `Baixando notas ${d} de ${t}`, d / Math.max(1, t)); }); Object.assign(cache, got); await cput(got); }
+    notes = new Map(); byKey = new Map();
+    for (const f of files) {
+      const {fm, body} = splitFM(cache[f.sha] || "");
+      const n = {path:f.path, sha:f.sha, fm, body, raw:cache[f.sha] || "", cat:catOf(f.path)};
+      n.title = titleOf(n); notes.set(f.path, n);
+      byKey.set(keyOf(f.path), f.path);
+      if (!byKey.has(keyOf(base(f.path)))) byKey.set(keyOf(base(f.path)), f.path);
+    }
+    lastLoad = Date.now();
+    build(); hideStatus();
+    if (sel && !notes.has(sel) && !sel.startsWith("ghost:")) sel = null;
+    if (!sel) { const p = [...notes.values()].find(n => n.cat === "projetos" && /Cérebro/.test(n.title)) || [...notes.values()].find(n => n.cat === "projetos"); if (p) sel = p.path; }
+    highlight(); render();
+  } catch (e) { fail(e); }
+  finally { loading = false; $("refresh").textContent = "Atualizar"; stamp(); }
+}
+
+function build() {
+  const nodes = new Map(), links = [], seen = new Set();
+  const visible = n => !off.has(n.cat);
+  for (const n of notes.values()) if (visible(n)) nodes.set(n.path, {id:n.path, label:n.title, cat:n.cat, deg:0});
+  for (const n of notes.values()) {
+    if (!visible(n)) continue;
+    for (const t of linksIn(n.body)) {
+      const r = resolve(t);
+      let id;
+      if (r) { if (!nodes.has(r)) continue; id = r; }
+      else { id = "ghost:" + keyOf(t); if (!nodes.has(id)) nodes.set(id, {id, label:t, cat:"ghost", deg:0}); }
+      if (id === n.path) continue;
+      const k = [n.path, id].sort().join("→"); if (seen.has(k)) continue; seen.add(k);
+      links.push({source:n.path, target:id});
+      nodes.get(n.path).deg++; nodes.get(id).deg++;
+    }
+  }
+  const old = new Map(graph.nodes.map(d => [d.id, d]));
+  graph.nodes = [...nodes.values()].map(d => { const o = old.get(d.id); return o ? Object.assign(d, {x:o.x, y:o.y, vx:o.vx, vy:o.vy}) : d; });
+  graph.links = links;
+  const real = [...notes.values()].filter(n => n.cat !== "sistema").length;
+  $("sub").innerHTML = `${esc(OWNER)}/${esc(REPO)} · <b>${real}</b> notas · <b>${links.length}</b> conexões · <span id="ago"></span>`;
+  draw(); cats();
+}
+
+// ---------- grafo ----------
+const svg = d3.select("#g"), root = svg.append("g"), gL = root.append("g"), gN = root.append("g");
+const zoom = d3.zoom().scaleExtent([.2, 4]).on("zoom", e => { root.attr("transform", e.transform); labels(e.transform.k); });
+svg.call(zoom).on("dblclick.zoom", null);
+const sim = d3.forceSimulation().force("link", d3.forceLink().id(d => d.id).distance(70).strength(.6)).force("charge", d3.forceManyBody().strength(-260)).force("x", d3.forceX().strength(.05)).force("y", d3.forceY().strength(.05)).force("col", d3.forceCollide(d => r(d) + 6));
+const r = d => d.cat === "ghost" ? 5 : Math.min(26, 6 + Math.sqrt(d.deg) * 3);
+const col = c => c === "ghost" ? "transparent" : `var(--c-${c})`;
+let kNow = 1;
+function size() { const b = $("g").getBoundingClientRect(); svg.attr("viewBox", [-b.width / 2, -b.height / 2, b.width, b.height]); }
+const ro = new ResizeObserver(size); ro.observe($("gw"));
+function draw() {
+  size();
+  const L = gL.selectAll("line").data(graph.links, d => (d.source.id || d.source) + "|" + (d.target.id || d.target));
+  L.exit().remove(); L.enter().append("line").attr("class", "lk");
+  const N = gN.selectAll("g.nd").data(graph.nodes, d => d.id);
+  N.exit().remove();
+  const E = N.enter().append("g").attr("class", "nd").call(d3.drag()
+    .on("start", (e, d) => { if (!e.active) sim.alphaTarget(.3).restart(); d.fx = d.x; d.fy = d.y; })
+    .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+    .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }));
+  E.append("circle"); E.append("text").attr("dy", "0.32em");
+  E.on("click", (e, d) => open(d.id)).on("mouseenter", (e, d) => hover(d.id)).on("mouseleave", () => hover(null));
+  const all = gN.selectAll("g.nd").classed("ghost", d => d.cat === "ghost");
+  all.select("circle").attr("r", r).style("fill", d => col(d.cat));
+  all.select("text").text(d => d.label).attr("x", d => r(d) + 5);
+  sim.nodes(graph.nodes).on("tick", tick).on("end", fit); sim.force("link").links(graph.links);
+  sim.alpha(.8).restart(); labels(kNow); highlight();
+}
+function tick() {
+  gL.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+  gN.selectAll("g.nd").attr("transform", d => `translate(${d.x},${d.y})`);
+}
+let fitted = false;
+function fit() {
+  if (fitted || !graph.nodes.length) return; fitted = true;
+  const b = $("g").getBoundingClientRect(), xs = graph.nodes.map(d => d.x), ys = graph.nodes.map(d => d.y);
+  const x0 = Math.min(...xs) - 40, x1 = Math.max(...xs) + 200, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40;
+  const k = Math.max(.3, Math.min(1.5, .85 * Math.min(b.width / (x1 - x0), (b.height - 60) / (y1 - y0))));
+  svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity.scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2 + 10));
+}
+function labels(k) { kNow = k; gN.selectAll("g.nd text").style("display", d => (k > .7 || d.deg >= 3 || d.id === sel) ? null : "none"); }
+function neigh(id) { const s = new Set([id]); for (const l of graph.links) { const a = l.source.id || l.source, b = l.target.id || l.target; if (a === id) s.add(b); if (b === id) s.add(a); } return s; }
+function hover(id) {
+  const focus = id || null;
+  if (!focus) { gN.selectAll("g.nd").classed("dim", false); gL.selectAll("line").classed("dim", false); highlight(); return; }
+  const s = neigh(focus);
+  gN.selectAll("g.nd").classed("dim", d => !s.has(d.id));
+  gL.selectAll("line").classed("dim", d => (d.source.id !== focus && d.target.id !== focus)).classed("on", d => d.source.id === focus || d.target.id === focus);
+}
+function highlight() {
+  const q = $("q").value.trim().toLowerCase();
+  const hit = d => { if (!q) return false; const n = notes.get(d.id); return d.label.toLowerCase().includes(q) || (n && n.raw.toLowerCase().includes(q)); };
+  gN.selectAll("g.nd").classed("sel", d => d.id === sel).classed("hit", hit).classed("dim", d => q ? !hit(d) : false);
+  gL.selectAll("line").classed("on", d => d.source.id === sel || d.target.id === sel).classed("dim", () => !!q);
+  labels(kNow);
+}
+function cats() {
+  const count = {}; for (const n of notes.values()) count[n.cat] = (count[n.cat] || 0) + 1;
+  $("cats").innerHTML = CATS.filter(c => count[c[0]]).map(c => `<button class="cat${off.has(c[0]) ? " off" : ""}" data-c="${c[0]}" type="button" aria-pressed="${!off.has(c[0])}"><i style="background:var(--c-${c[0]})"></i>${c[1]} ${count[c[0]]}</button>`).join("");
+}
+$("cats").addEventListener("click", e => { const b = e.target.closest(".cat"); if (!b) return; const c = b.dataset.c; off.has(c) ? off.delete(c) : off.add(c); build(); });
+
+// ---------- painel ----------
+function open(id) { sel = id; oldView = null; if (tab === "atividade") setTab("nota"); highlight(); render(); }
+function setTab(t) { tab = t; document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t)); render(); }
+document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) { oldView = null; setTab(b.dataset.t); } });
+
+function mdHTML(body, notePath) {
+  const pre = body.replace(WL, (m, emb, t, h, alias) => {
+    if (isTr(t)) return `<a href="#" data-tr="${esc(notePath || "")}">abrir transcrição completa</a> · <a href="${esc(trURL(notePath || ""))}" target="_blank" rel="noopener">ver no GitHub</a>`;
+    const rp = resolve(t);
+    if (emb && !/\.md$/i.test(t) && /\.\w{2,4}$/.test(t)) return `<span class="att">anexo: ${esc(t)}</span>`;
+    return `<a href="#" data-note="${esc(rp || "ghost:" + keyOf(t))}" class="wl${rp ? "" : " ghost"}">${esc(alias || t)}</a>`;
+  });
+  const html = window.marked ? marked.parse(pre, {gfm:true, breaks:false}) : "<pre>" + esc(pre) + "</pre>";
+  return window.DOMPurify ? DOMPurify.sanitize(html, {FORBID_TAGS:["style","form","button","textarea","select","iframe"], FORBID_ATTR:["style","color","bgcolor"]}) : null;
+}
+const MDCSS = `:host{display:block;color:var(--ink)}h1{display:none}h2{font:700 20px/1.2 "Space Grotesk",sans-serif;letter-spacing:-.01em;margin:26px 0 8px;padding-top:12px;border-top:1px solid var(--line)}h3{font:600 16px "IBM Plex Sans",sans-serif;margin:18px 0 6px}p,li{max-width:68ch}ul,ol{padding-left:1.3em}a{color:var(--acc);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--acc) 40%,transparent)}a.ghost{color:var(--mut);border-bottom-style:dashed}code{font:13px "IBM Plex Mono",monospace;background:var(--bg2);padding:1px 4px;border-radius:2px;overflow-wrap:anywhere}pre{background:var(--bg2);padding:12px;overflow:auto;border-radius:2px}pre code{background:none;padding:0}table{border-collapse:collapse;display:block;overflow-x:auto;font-size:14px}td,th{border:1px solid var(--line);padding:5px 8px;text-align:left}blockquote{margin:0;padding-left:12px;border-left:3px solid var(--line);color:var(--mut)}input[type=checkbox]{accent-color:var(--acc)}.att{font:12px "IBM Plex Mono",monospace;border:1px solid var(--line);padding:2px 6px}hr{border:0;border-top:1px solid var(--line)}`;
+function mountMD(host, body, notePath) {
+  const sr = host.attachShadow({mode:"open"});
+  const html = mdHTML(body, notePath);
+  if (html === null) { const p = document.createElement("pre"); p.textContent = body; p.style.whiteSpace = "pre-wrap"; sr.appendChild(p); return; }
+  const st = document.createElement("style"); st.textContent = MDCSS; sr.appendChild(st);
+  const div = document.createElement("div"); div.innerHTML = html; sr.appendChild(div);
+  sr.addEventListener("click", e => { const a = e.target.closest("a"); if (!a) return; const tr = a.getAttribute("data-tr"); if (tr) { e.preventDefault(); return openTranscript(tr); } const n = a.getAttribute("data-note"); if (n) { e.preventDefault(); open(n); } else if (!/^https:\/\//.test(a.getAttribute("href") || "")) e.preventDefault(); });
+}
+const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("pt-BR", {day:"2-digit", month:"2-digit", year:"2-digit", hour:"2-digit", minute:"2-digit"}); };
+const iaTag = msg => { const m = msg.match(/^\[([\w-]+)\]\s*/); return m ? {ia:m[1], rest:msg.slice(m[0].length)} : {ia:"", rest:msg}; };
+const nodeName = id => id.startsWith("ghost:") ? id.slice(6) : (notes.get(id)?.title || base(id));
+const dotOf = id => id.startsWith("ghost:") ? "transparent;border:1px dashed var(--mut)" : `var(--c-${notes.get(id)?.cat || "sistema"})`;
+
+function render() {
+  const pv = $("pv"); pv.scrollTop = 0;
+  if (tab === "atividade") return renderActivity();
+  if (!sel) { pv.innerHTML = `<p class="empty">Clique num ponto do grafo para abrir a nota.</p>`; return; }
+  if (sel.startsWith("ghost:")) {
+    const back = backlinks(sel);
+    pv.innerHTML = `<div class="path">nota ainda não criada</div><div class="ttl">${esc(sel.slice(6))}</div><p class="empty">Esta nota é citada com [[link]], mas ainda não existe no cérebro. As IAs podem criá-la usando os modelos.</p><div class="sec">Citada por</div>${listHTML(back)}`;
+    return;
+  }
+  const n = notes.get(sel); if (!n) return;
+  const head = `<div class="path">${esc(n.path)}</div><div class="ttl">${esc(n.title)}</div>`;
+  if (tab === "nota") {
+    const meta = Object.entries(n.fm).filter(([k, v]) => v && v !== "[]").map(([k, v]) => `<span>${esc(k)} <b>${esc(v.replace(/^\[|\]$/g, ""))}</b></span>`).join("");
+    pv.innerHTML = head + (meta ? `<div class="meta">${meta}</div>` : "") + `<div class="mdw"><div id="md"></div></div>`;
+    mountMD($("md"), n.body, n.path);
+  } else if (tab === "conexoes") {
+    const out = [...new Set(linksIn(n.body).map(t => resolve(t) || "ghost:" + keyOf(t)))].filter(x => x !== sel);
+    pv.innerHTML = head + `<div class="sec">Esta nota aponta para · ${out.length}</div>${listHTML(out)}<div class="sec">Citada por (backlinks) · ${backlinks(sel).length}</div>${listHTML(backlinks(sel))}`;
+  } else if (tab === "versoes") {
+    pv.innerHTML = head + `<p class="empty mono">Buscando histórico…</p>`;
+    renderVersions(n);
+  }
+}
+function backlinks(id) { const out = []; for (const m of notes.values()) { if (m.path === id) continue; if (linksIn(m.body).some(t => (resolve(t) || "ghost:" + keyOf(t)) === id)) out.push(m.path); } return out; }
+function listHTML(ids) { if (!ids.length) return `<p class="empty">Nenhuma.</p>`; return `<ul class="list">${ids.map(id => `<li><button type="button" data-go="${esc(id)}"><span class="dot" style="background:${dotOf(id)}"></span><span class="nm">${esc(nodeName(id))}</span><span class="dt">${esc(notes.get(id)?.cat || "a criar")}</span></button></li>`).join("")}</ul>`; }
+$("pv").addEventListener("click", e => {
+  const g = e.target.closest("[data-go]"); if (g) return open(g.dataset.go);
+  const v = e.target.closest("[data-ver]"); if (v) return showVersion(v.dataset.ver, v.dataset.when);
+  const c = e.target.closest("[data-close]"); if (c) { oldView = null; render(); }
+  const n = e.target.closest("[data-open]"); if (n) { const p = n.dataset.open; if (notes.has(p)) { open(p); } }
+});
+
+async function renderVersions(n) {
+  try {
+    const list = await commits(n.path, 30);
+    if (sel !== n.path || tab !== "versoes") return;
+    const head = `<div class="path">${esc(n.path)}</div><div class="ttl">${esc(n.title)}</div>`;
+    const rows = list.map((c, i) => { const {ia, rest} = iaTag(c.commit?.message || ""); const when = c.commit?.author?.date || ""; return `<li><button type="button" ${i ? `data-ver="${esc(c.sha)}" data-when="${esc(when)}"` : "disabled"}><span class="dot" style="background:${i ? "var(--line)" : "var(--acc)"}"></span><span class="nm">${ia ? `<span class="ia">${esc(ia)}</span>` : ""}${esc(rest.split("\n")[0])}</span><span class="dt">${esc(fmtDate(when))}</span><span class="ms">${i ? "Ver esta versão e o que mudou desde então" : "Versão atual"}</span></button></li>`; }).join("");
+    $("pv").innerHTML = head + `<div class="sec">${list.length} versões guardadas</div><ul class="list">${rows}</ul><div id="old"></div>`;
+  } catch (e) { $("pv").insertAdjacentHTML("beforeend", `<p class="empty">Não consegui buscar o histórico agora (${esc(e.code || e.message || "erro")}).</p>`); }
+}
+async function showVersion(sha, when) {
+  const n = notes.get(sel); if (!n) return;
+  const box = $("old"); if (!box) return;
+  box.innerHTML = `<p class="empty mono">Abrindo versão…</p>`;
+  try {
+    const txt = await getFile(n.path, sha);
+    const a = splitFM(txt).body.split("\n"), b = n.body.split("\n");
+    box.innerHTML = `<div class="sec">Versão de ${esc(fmtDate(when))} → atual</div><div class="banner"><span>Verde: entrou depois. Vermelho riscado: saiu depois.</span></div><div class="diff">${diff(a, b)}</div>`;
+    box.scrollIntoView({block:"start", behavior:"smooth"});
+  } catch (e) { box.innerHTML = `<p class="empty">Não consegui abrir essa versão (${esc(e.code || e.message || "erro")}).</p>`; }
+}
+function diff(a, b) {
+  if (a.length * b.length > 400000) return b.map(l => `<span class="s">${esc(l) || " "}</span>`).join("");
+  const m = a.length, n = b.length, t = Array.from({length:m + 1}, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const out = []; let i = 0, j = 0;
+  while (i < m && j < n) { if (a[i] === b[j]) { out.push(`<span class="s">${esc(a[i]) || " "}</span>`); i++; j++; } else if (t[i + 1][j] >= t[i][j + 1]) out.push(`<span class="d">${esc(a[i++]) || " "}</span>`); else out.push(`<span class="a">${esc(b[j++]) || " "}</span>`); }
+  while (i < m) out.push(`<span class="d">${esc(a[i++]) || " "}</span>`);
+  while (j < n) out.push(`<span class="a">${esc(b[j++]) || " "}</span>`);
+  return out.join("");
+}
+async function renderActivity() {
+  $("pv").innerHTML = `<div class="ttl">Atividade recente</div><p class="empty mono">Buscando commits…</p>`;
+  try {
+    const list = await commits(null, 25);
+    if (tab !== "atividade") return;
+    $("pv").innerHTML = `<div class="ttl">Atividade recente</div><div class="sec">Tudo o que as IAs e você salvaram</div><ul class="list">${list.map(c => { const {ia, rest} = iaTag(c.commit?.message || ""); return `<li><button type="button" data-ver-none><span class="dot" style="background:${ia ? "var(--acc)" : "var(--line)"}"></span><span class="nm">${ia ? `<span class="ia">${esc(ia)}</span>` : ""}${esc(rest.split("\n")[0])}</span><span class="dt">${esc(fmtDate(c.commit?.author?.date))}</span></button></li>`; }).join("")}</ul>`;
+  } catch (e) { $("pv").innerHTML = `<div class="ttl">Atividade recente</div><p class="empty">Não consegui buscar os commits agora (${esc(e.code || e.message || "erro")}).</p>`; }
+}
+
+// ---------- estado / erros ----------
+function status(t, s, p) { const st = $("st"); st.style.display = ""; st.innerHTML = `<b>${esc(t)}</b><span>${esc(s)}</span>` + (p == null ? "" : `<div class="bar"><i style="width:${Math.round(p * 100)}%"></i></div>`); }
+function hideStatus() { $("st").style.display = "none"; }
+function fail(e) {
+  const msg = e?.message || "Não consegui ler o repositório agora.";
+  if (/http_40[13]/.test(e?.code || "") || /http_404/.test(e?.code || "")) { askToken(msg); return; }
+  if (notes.size) { $("sub").insertAdjacentHTML("beforeend", ` · <span style="color:var(--acc)">falha ao atualizar</span>`); return; }
+  status("Não deu para ler o cérebro", msg, null);
+  $("st").insertAdjacentHTML("beforeend", `<br><button class="btn mono" type="button" id="retry">Tentar de novo</button>`);
+  $("retry").onclick = () => load(true);
+}
+async function openTranscript(notePath) {
+  const p = notePath.replace(/^conversas\//, "conversas/_transcricoes/").replace(/\.md$/i, " (transcrição).md");
+  const pv = $("pv"); pv.innerHTML = `<div class="path">${esc(p)}</div><div class="ttl">Transcrição</div><p class="empty mono">Baixando…</p>`;
+  try {
+    const t = await getFile(p);
+    if (t.length > 1500000) { pv.innerHTML = `<div class="path">${esc(p)}</div><div class="ttl">Transcrição</div><p class="empty">Essa transcrição é muito grande para abrir aqui (${Math.round(t.length/1e6)} MB). <a href="${esc(trURL(notePath))}" target="_blank" rel="noopener">Abrir no GitHub</a></p>`; return; }
+    pv.innerHTML = `<div class="path">${esc(p)}</div><div class="ttl">Transcrição</div><p><button class="btn mono" type="button" data-go="${esc(notePath)}">← voltar à nota</button></p><div class="mdw"><div id="md"></div></div>`;
+    mountMD($("md"), splitFM(t).body, notePath);
+  } catch (e) { pv.insertAdjacentHTML("beforeend", `<p class="empty">Não consegui abrir (${esc(e.message)}).</p>`); }
+}
+function askToken(msg) {
+  const st = $("st"); st.style.display = "";
+  st.innerHTML = `<b>Entrar no Cérebro</b><span>${msg ? esc(msg) + "<br>" : ""}Cole a sua chave do GitHub (somente leitura no repositório cerebro). Ela fica salva só neste navegador.</span>
+  <form id="tkf" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><input id="tk" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="Chave do GitHub" style="height:44px;padding:0 12px;border:1px solid var(--line);background:var(--bg2);border-radius:3px;font-size:16px;width:min(320px,80vw)"><button class="btn mono" type="submit">Entrar</button></form>
+  <p style="font-size:13px;margin-top:12px"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--acc)">Criar a chave no GitHub</a>: acesso só ao repositório <strong>cerebro</strong>, permissão <strong>Contents: Read-only</strong>.</p>`;
+  $("tkf").onsubmit = ev => { ev.preventDefault(); token = $("tk").value.trim(); if (!token) return; try { localStorage.setItem(TK, token); } catch (e) {} load(true); };
+}
+function stamp() { const a = $("ago"); if (!a || !lastLoad) return; const m = Math.round((Date.now() - lastLoad) / 60000); a.textContent = m < 1 ? "atualizado agora" : `atualizado há ${m} min`; }
+setInterval(stamp, 30000);
+setInterval(() => { if (document.visibilityState === "visible" && token && Date.now() - lastLoad > 45000) load(); }, 15000);
+
+$("refresh").addEventListener("click", () => load(true));
+let qt; $("q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(highlight, 120); });
+$("q").addEventListener("keydown", e => { if (e.key !== "Enter") return; const q = $("q").value.trim().toLowerCase(); if (!q) return; const n = [...notes.values()].filter(n => !off.has(n.cat)).find(n => n.title.toLowerCase().includes(q)) || [...notes.values()].filter(n => !off.has(n.cat)).find(n => n.raw.toLowerCase().includes(q)); if (n) open(n.path); });
+
+// ---------- início ----------
+document.querySelector("header .tools").insertAdjacentHTML("beforeend", `<button class="btn mono" id="sair" type="button" title="Apagar a chave deste navegador">Sair</button>`);
+$("sair").onclick = () => { try { localStorage.removeItem(TK); } catch (e) {} token = ""; notes = new Map(); location.reload(); };
+if (token) load(); else askToken("");
+}
+</script>
+</body>
+</html>
