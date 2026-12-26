@@ -13,6 +13,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -41,12 +42,17 @@ h1{font:700 clamp(32px,4.4vw,52px)/1 "Space Grotesk",sans-serif;letter-spacing:-
   <div></div>
   <div class="tools">
     <input id="q" type="search" placeholder="Buscar nas notas" aria-label="Buscar nas notas" autocomplete="off">
+    <button class="btn mono" id="act" type="button">Atividade</button>
     <button class="btn mono" id="refresh" type="button">Atualizar</button>
   </div>
 </header>
 
 <style>
-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);height:calc(100vh - 106px);min-height:520px}
+main{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);grid-template-rows:minmax(0,1fr)}
+main.solo{grid-template-columns:minmax(0,1fr)}main.solo aside{display:none}main.solo #gw{border-right:0}
+.gt{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.gt .btn{background:color-mix(in srgb,var(--bg) 85%,transparent)}
+body.full header,body.full .cats{display:none}
 #gw{position:relative;border-right:1px solid var(--line);overflow:hidden;background:radial-gradient(ellipse at 40% 45%,var(--bg2),var(--bg) 70%)}
 #g{width:100%;height:100%;display:block;touch-action:none}
 #g .lk{stroke:var(--line);stroke-width:1.2}
@@ -66,18 +72,22 @@ main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);heigh
 #st b{display:block;font:700 22px/1.2 "Space Grotesk",sans-serif;color:var(--ink);margin-bottom:6px}
 #st .bar{height:3px;background:var(--line);margin-top:12px}#st .bar i{display:block;height:100%;background:var(--acc);width:0}
 #st button{margin-top:12px}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);height:auto}#gw{height:58vh;border-right:0;border-bottom:1px solid var(--line)}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#gw{border-right:0}main aside{position:absolute;inset:auto 0 0;height:72%;background:var(--bg);border-top:1px solid var(--line);z-index:2}}
 </style>
-<main>
+<main class="solo">
 <section id="gw" aria-label="Grafo de notas">
   <svg id="g"></svg>
   <div id="st"><b>Lendo o cérebro…</b><span id="stt">Conectando ao GitHub</span><div class="bar"><i id="stb"></i></div></div>
   <div class="cats" id="cats"></div>
+  <div class="gt"><button class="btn mono" id="center" type="button">Centralizar</button><button class="btn mono" id="full" type="button" aria-pressed="false">Só o cérebro</button></div>
 </section>
 
 <style>
 aside{display:flex;flex-direction:column;overflow:hidden}
-.tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+.bar2{display:flex;border-bottom:1px solid var(--line)}
+.tabs{display:flex;flex:1;overflow-x:auto}.tab[hidden]{display:none}
+#close{flex:none;width:48px;height:46px;border:0;border-left:1px solid var(--line);background:none;cursor:pointer;display:grid;place-items:center}
+#close:hover{color:var(--acc)}
 .tab{flex:1;height:46px;border:0;background:none;border-bottom:2px solid transparent;cursor:pointer;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--mut);white-space:nowrap;padding:0 12px}
 .tab[aria-selected=true]{color:var(--ink);border-color:var(--acc)}
 #pv{flex:1;overflow:auto;padding:22px clamp(16px,2.4vw,28px) 40px}
@@ -105,12 +115,12 @@ aside{display:flex;flex-direction:column;overflow:hidden}
 .diff .s{color:var(--mut);display:block}
 </style>
 <aside>
-  <div class="tabs" role="tablist">
+  <div class="bar2"><div class="tabs" role="tablist">
     <button class="tab" role="tab" data-t="nota" aria-selected="true">Nota</button>
     <button class="tab" role="tab" data-t="conexoes" aria-selected="false">Conexões</button>
     <button class="tab" role="tab" data-t="versoes" aria-selected="false">Versões</button>
     <button class="tab" role="tab" data-t="atividade" aria-selected="false">Atividade</button>
-  </div>
+  </div><button id="close" type="button" aria-label="Fechar painel" title="Fechar (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
   <div id="pv"><p class="empty">Clique num ponto do grafo para abrir a nota.</p></div>
 </aside>
 </main>
@@ -124,7 +134,7 @@ const SERVER = "GitHub MCP Server", OWNER = "JoaoFariasFranco", REPO = "cerebro"
 const CATS = [["conversas","Conversas"],["projetos","Projetos"],["temas","Temas"],["pessoas","Pessoas"],["conhecimento","Conhecimento"],["anexos","Anexos"],["sistema","Sistema"]];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let mcp = null, notes = new Map(), byKey = new Map(), graph = {nodes:[], links:[]}, sel = null, tab = "nota", off = new Set(["sistema"]), lastLoad = 0, loading = false, oldView = null;
+let mcp = null, notes = new Map(), byKey = new Map(), graph = {nodes:[], links:[]}, sel = null, selSha, tab = "nota", off = new Set(["sistema"]), lastLoad = 0, loading = false, oldView = null;
 
 // ---------- chave de acesso (fica só neste navegador) ----------
 const TK = "cerebro-token";
@@ -208,8 +218,9 @@ async function load(manual) {
     lastLoad = Date.now();
     build(); hideStatus();
     if (sel && !notes.has(sel) && !sel.startsWith("ghost:")) sel = null;
-    if (!sel) { const p = [...notes.values()].find(n => n.cat === "projetos" && /Cérebro/.test(n.title)) || [...notes.values()].find(n => n.cat === "projetos"); if (p) sel = p.path; }
-    highlight(); render();
+    highlight();
+    if (!sel && tab !== "atividade") closePanel();
+    else if (sel && notes.get(sel)?.sha !== selSha) render();
   } catch (e) { fail(e); }
   finally { loading = false; $("refresh").textContent = "Atualizar"; stamp(); }
 }
@@ -236,7 +247,7 @@ function build() {
   graph.links = links;
   const real = [...notes.values()].filter(n => n.cat !== "sistema").length;
   $("sub").innerHTML = `${esc(OWNER)}/${esc(REPO)} · <b>${real}</b> notas · <b>${links.length}</b> conexões · <span id="ago"></span>`;
-  draw(); cats();
+  draw(old.size > 0); cats();
 }
 
 // ---------- grafo ----------
@@ -249,7 +260,7 @@ const col = c => c === "ghost" ? "transparent" : `var(--c-${c})`;
 let kNow = 1;
 function size() { const b = $("g").getBoundingClientRect(); svg.attr("viewBox", [-b.width / 2, -b.height / 2, b.width, b.height]); }
 const ro = new ResizeObserver(size); ro.observe($("gw"));
-function draw() {
+function draw(soft) {
   size();
   const L = gL.selectAll("line").data(graph.links, d => (d.source.id || d.source) + "|" + (d.target.id || d.target));
   L.exit().remove(); L.enter().append("line").attr("class", "lk");
@@ -265,7 +276,7 @@ function draw() {
   all.select("circle").attr("r", r).style("fill", d => col(d.cat));
   all.select("text").text(d => d.label).attr("x", d => r(d) + 5);
   sim.nodes(graph.nodes).on("tick", tick).on("end", fit); sim.force("link").links(graph.links);
-  sim.alpha(.8).restart(); labels(kNow); highlight();
+  sim.alpha(soft ? .15 : .8).restart(); labels(kNow); highlight();
 }
 function tick() {
   gL.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
@@ -305,8 +316,25 @@ function cats() {
 $("cats").addEventListener("click", e => { const b = e.target.closest(".cat"); if (!b) return; const c = b.dataset.c; off.has(c) ? off.delete(c) : off.add(c); build(); });
 
 // ---------- painel ----------
-function open(id) { sel = id; oldView = null; if (tab === "atividade") setTab("nota"); highlight(); render(); }
-function setTab(t) { tab = t; document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === t)); render(); }
+const mainEl = document.querySelector("main");
+function open(id) {
+  if (id === sel && !mainEl.classList.contains("solo") && tab !== "atividade") return closePanel();
+  sel = id; oldView = null; if (tab === "atividade") tab = "nota";
+  setTab(tab); highlight();
+}
+function closePanel() { sel = null; tab = "nota"; oldView = null; mainEl.classList.add("solo"); $("act").setAttribute("aria-pressed", "false"); hover(null); }
+function setTab(t) {
+  tab = t; mainEl.classList.remove("solo");
+  document.querySelectorAll(".tab").forEach(b => { b.setAttribute("aria-selected", b.dataset.t === t); b.hidden = !sel && b.dataset.t !== "atividade"; });
+  $("act").setAttribute("aria-pressed", t === "atividade"); render();
+}
+$("close").onclick = closePanel;
+$("act").onclick = () => tab === "atividade" ? closePanel() : setTab("atividade");
+svg.on("click", e => { if (!e.target.closest(".nd")) closePanel(); });
+$("center").onclick = () => { fitted = false; fit(); };
+function setFull(on) { document.body.classList.toggle("full", on); $("full").textContent = on ? "Mostrar tudo" : "Só o cérebro"; $("full").setAttribute("aria-pressed", on); if (on) closePanel(); }
+$("full").onclick = () => setFull(!document.body.classList.contains("full"));
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if (e.target.id === "q" && $("q").value) return; if (!mainEl.classList.contains("solo")) closePanel(); else setFull(false); });
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) { oldView = null; setTab(b.dataset.t); } });
 
 function mdHTML(body, notePath) {
@@ -334,7 +362,7 @@ const nodeName = id => id.startsWith("ghost:") ? id.slice(6) : (notes.get(id)?.t
 const dotOf = id => id.startsWith("ghost:") ? "transparent;border:1px dashed var(--mut)" : `var(--c-${notes.get(id)?.cat || "sistema"})`;
 
 function render() {
-  const pv = $("pv"); pv.scrollTop = 0;
+  const pv = $("pv"); pv.scrollTop = 0; selSha = notes.get(sel)?.sha;
   if (tab === "atividade") return renderActivity();
   if (!sel) { pv.innerHTML = `<p class="empty">Clique num ponto do grafo para abrir a nota.</p>`; return; }
   if (sel.startsWith("ghost:")) {
@@ -419,7 +447,7 @@ async function openTranscript(notePath) {
   const p = notePath.replace(/^conversas\//, "conversas/_transcricoes/").replace(/\.md$/i, " (transcrição).md");
   const pv = $("pv"); pv.innerHTML = `<div class="path">${esc(p)}</div><div class="ttl">Transcrição</div><p class="empty mono">Baixando…</p>`;
   try {
-    const t = await getFile(p);
+    const from = sel, t = await getFile(p); if (sel !== from) return;
     if (t.length > 1500000) { pv.innerHTML = `<div class="path">${esc(p)}</div><div class="ttl">Transcrição</div><p class="empty">Essa transcrição é muito grande para abrir aqui (${Math.round(t.length/1e6)} MB). <a href="${esc(trURL(notePath))}" target="_blank" rel="noopener">Abrir no GitHub</a></p>`; return; }
     pv.innerHTML = `<div class="path">${esc(p)}</div><div class="ttl">Transcrição</div><p><button class="btn mono" type="button" data-go="${esc(notePath)}">← voltar à nota</button></p><div class="mdw"><div id="md"></div></div>`;
     mountMD($("md"), splitFM(t).body, notePath);
