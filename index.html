@@ -59,11 +59,24 @@ body.full header,body.full .cats{display:none}
 #g .lk.on{stroke:var(--acc);stroke-width:1.8}
 #g .nd circle{stroke:var(--bg);stroke-width:1.5;cursor:pointer}
 #g .nd.ghost circle{fill:transparent!important;stroke:var(--mut);stroke-dasharray:2 2}
-#g .nd text{font:11px "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
+#g .nd text{font:var(--fs,11px) "IBM Plex Mono",monospace;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:3px;pointer-events:none}
 #g .nd.dim{opacity:.15}#g .lk.dim{opacity:.08}
 #g .nd.sel circle{stroke:var(--acc);stroke-width:3}
 #g .nd.hit circle{stroke:var(--acc);stroke-width:2.5}
-.cats{position:absolute;left:12px;bottom:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px}
+.bot{position:absolute;left:12px;bottom:12px;right:12px;display:grid;gap:10px;pointer-events:none}.bot>*{pointer-events:auto}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:3px;background:color-mix(in srgb,var(--bg) 92%,transparent)}
+.tl[hidden],.when[hidden]{display:none}
+.tl .btn{min-width:44px;padding:0 10px;display:grid;place-items:center}
+.tl input{width:100%;height:44px;margin:0;accent-color:var(--acc);cursor:pointer}
+.ticks{grid-column:2;position:relative;height:16px;font:12px "IBM Plex Mono",monospace;color:var(--mut)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ticks span:first-child{transform:none}
+.when{position:absolute;left:20px;top:16px;pointer-events:none}
+.when b{display:block;font:700 clamp(26px,3.6vw,44px)/1.05 "Space Grotesk",sans-serif;letter-spacing:-.03em}
+.when span{font:13px "IBM Plex Mono",monospace;color:var(--mut)}
+@keyframes born{from{transform:scale(0)}60%{transform:scale(1.7)}to{transform:scale(1)}}
+#g .born circle{transform-box:fill-box;transform-origin:center;animation:born .55s ease-out}
+@media(max-width:600px){.when{top:66px}}
+.cats{display:flex;flex-wrap:wrap;gap:6px}
 .cat{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);border-radius:3px;font:12px "IBM Plex Mono",monospace;cursor:pointer}
 .cat i{width:9px;height:9px;border-radius:50%;display:block}
 .cat.off{opacity:.4;text-decoration:line-through}
@@ -78,8 +91,18 @@ body.full header,body.full .cats{display:none}
 <section id="gw" aria-label="Grafo de notas">
   <svg id="g"></svg>
   <div id="st"><b>Lendo o cérebro…</b><span id="stt">Conectando ao GitHub</span><div class="bar"><i id="stb"></i></div></div>
-  <div class="cats" id="cats"></div>
-  <div class="gt"><button class="btn mono" id="center" type="button">Centralizar</button><button class="btn mono" id="full" type="button" aria-pressed="false">Só o cérebro</button></div>
+  <div class="when" id="when" hidden><b id="wd"></b><span id="wc"></span></div>
+  <div class="bot">
+    <div class="tl" id="tl" hidden>
+      <button class="btn" id="tp" type="button" aria-label="Pausar"></button>
+      <input id="tr" type="range" min="0" max="1000" value="0" aria-label="Momento da linha do tempo">
+      <button class="btn mono" id="ts" type="button" aria-label="Velocidade" title="Velocidade">1×</button>
+      <button class="btn" id="tx" type="button" aria-label="Sair da linha do tempo" title="Sair (Esc)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>
+      <div class="ticks" id="tk" aria-hidden="true"></div>
+    </div>
+    <div class="cats" id="cats"></div>
+  </div>
+  <div class="gt"><button class="btn mono" id="grow" type="button">Ver crescer</button><button class="btn mono" id="center" type="button">Centralizar</button><button class="btn mono" id="full" type="button" aria-pressed="false">Só o cérebro</button></div>
 </section>
 
 <style>
@@ -247,12 +270,103 @@ function build() {
   graph.links = links;
   const real = [...notes.values()].filter(n => n.cat !== "sistema").length;
   $("sub").innerHTML = `${esc(OWNER)}/${esc(REPO)} · <b>${real}</b> notas · <b>${links.length}</b> conexões · <span id="ago"></span>`;
-  draw(old.size > 0); cats();
+  full = {nodes:graph.nodes, links:graph.links};
+  if (tl) { tlPrep(); tlShow(tl.p, true); } else draw(old.size > 0);
+  cats();
 }
+
+// ---------- linha do tempo ----------
+let full = null, tl = null;
+const eid = x => x.id || x;
+const ICON = {pause:'<path d="M4 2h3v12H4zM9 2h3v12H9z"/>', play:'<path d="M4 2l10 6-10 6z"/>'};
+const MES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+function ownDate(n) {
+  const f = n.path.match(/(\d{4}-\d{2}-\d{2})(-\d{4})?_/); if (f) return f[1] + (f[2] || "-0000");
+  const d = (n.fm.data || n.fm.criado || "").match(/^\d{4}-\d{2}-\d{2}/); return d ? d[0] + "-2359" : "";
+}
+function recount(g) { for (const d of g.nodes) d.deg = 0; for (const l of g.links) { nodeBy.get(eid(l.source)).deg++; nodeBy.get(eid(l.target)).deg++; } }
+let nodeBy = new Map();
+// Conversas usam a própria data. Temas, projetos e pessoas surgem com a primeira conversa que os cita.
+function tlPrep() {
+  nodeBy = new Map(full.nodes.map(d => [d.id, d]));
+  const adj = new Map(full.nodes.map(d => [d.id, []])), T = new Map();
+  for (const l of full.links) { adj.get(eid(l.source)).push(eid(l.target)); adj.get(eid(l.target)).push(eid(l.source)); }
+  for (const d of full.nodes) { const n = notes.get(d.id); T.set(d.id, n ? ownDate(n) : ""); }
+  const isConv = id => id.startsWith("conversas/"), first = a => a.filter(Boolean).sort()[0] || "";
+  for (const d of full.nodes) if (!isConv(d.id)) T.set(d.id, first([T.get(d.id), ...adj.get(d.id).filter(isConv).map(x => T.get(x))]));
+  for (const d of full.nodes) if (!T.get(d.id)) T.set(d.id, first(adj.get(d.id).map(x => T.get(x))));
+  const last = [...T.values()].sort().pop() || "";
+  const ev = full.nodes.map(d => ({d, t:T.get(d.id) || last})).sort((a, b) => a.t < b.t ? -1 : a.t > b.t ? 1 : isConv(b.d.id) - isConv(a.d.id));
+  const days = d3.groups(ev, e => e.t.slice(0, 10)), W = d3.sum(days, d => 1 + Math.sqrt(d[1].length));
+  let w = 0, m = ""; const ticks = [];
+  for (const [day, es] of days) {
+    if (day.slice(0, 7) !== m) { m = day.slice(0, 7); ticks.push([w / W, MES[+m.slice(5) - 1]]); }
+    const s = 1 + Math.sqrt(es.length); es.forEach((e, i) => { e.u = (w + s * (i + 1) / es.length) / W; }); w += s;
+  }
+  tl.ev = ev; tl.adj = adj; tl.n = -1;
+  const px = $("tk").clientWidth || 600, near2 = (a, b) => (b[0] - a[0]) * px < 38;
+  if (ticks.length > 1 && near2(ticks[0], ticks[1])) ticks.shift();
+  const show = []; for (const t of ticks) if (!show.length || !near2(show[show.length - 1], t)) show.push(t);
+  $("tk").innerHTML = show.map(([u, l]) => `<span style="left:${(u * 100).toFixed(2)}%">${l}</span>`).join("");
+}
+function tlShow(p, force) {
+  tl.p = Math.max(0, Math.min(1, p)); $("tr").value = Math.round(tl.p * 1000);
+  let n = tl.ev.findIndex(e => e.u > tl.p + 1e-9); if (n < 0) n = tl.ev.length; n = Math.max(1, n);
+  if (n === tl.n && !force) return;
+  tl.n = n;
+  const on = new Set(), before = new Set(tl.on || []);
+  for (let i = 0; i < n; i++) {
+    const d = tl.ev[i].d; on.add(d.id);
+    if (before.has(d.id) && d.x != null) continue;
+    const nb = tl.adj.get(d.id).map(x => nodeBy.get(x)).find(x => on.has(x.id) && x !== d && x.x != null), a = i * 2.4, R = nb ? 24 : 40 + 5 * Math.sqrt(i);
+    d.x = (nb ? nb.x : 0) + Math.cos(a) * R; d.y = (nb ? nb.y : 0) + Math.sin(a) * R; d.vx = d.vy = 0;
+  }
+  tl.on = on;
+  graph.nodes = tl.ev.slice(0, n).map(e => e.d);
+  graph.links = full.links.filter(l => on.has(eid(l.source)) && on.has(eid(l.target)));
+  recount(graph); draw(true);
+  const [y, mo, da] = tl.ev[n - 1].t.slice(0, 10).split("-");
+  $("wd").textContent = `${+da} de ${new Date(+y, +mo - 1, 1).toLocaleDateString("pt-BR", {month:"long"})} de ${y}`;
+  const real = graph.nodes.filter(d => d.cat !== "ghost").length;
+  $("wc").textContent = `${real} ${real === 1 ? "nota" : "notas"} · ${graph.links.length} conexões`;
+}
+function tlPlay(on) { if (!tl) return; if (on && tl.p >= 1) tlShow(0); tl.play = on; tl.at = 0; $("tp").innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">${ICON[on ? "pause" : "play"]}</svg>`; $("tp").setAttribute("aria-label", on ? "Pausar" : "Tocar"); if (on) requestAnimationFrame(tlStep); }
+function tlStep(now) {
+  if (!tl || !tl.play) return;
+  if (!tl.at) tl.at = now;
+  const dt = now - tl.at;
+  if (dt >= 90) { tl.at = now; tlShow(tl.p + Math.min(dt, 250) / 30000 * tl.speed); if (tl.p >= 1) return tlPlay(false); }
+  requestAnimationFrame(tlStep);
+}
+function tlStart() {
+  if (tl || !full || !full.nodes.length) return;
+  closePanel(); $("q").value = "";
+  tl = {p:0, n:-1, speed:1, free:false}; $("ts").textContent = "1×";
+  $("tl").hidden = $("when").hidden = false; $("grow").setAttribute("aria-pressed", true);
+  tlPrep(); tlShow(0); tlPlay(true);
+}
+function tlStop() {
+  if (!tl) return; tl = null; $("tl").hidden = $("when").hidden = true; $("grow").setAttribute("aria-pressed", false);
+  graph.nodes = full.nodes; graph.links = full.links;
+  for (const d of graph.nodes) if (d.x == null) { d.x = Math.random() * 200 - 100; d.y = Math.random() * 200 - 100; }
+  recount(graph); draw(true); fitted = false; setTimeout(fit, 500);
+}
+// a câmera acompanha o crescimento até a pessoa mexer no zoom
+function tlCam() {
+  const b = $("g").getBoundingClientRect(), X = d3.extent(graph.nodes, d => d.x), Y = d3.extent(graph.nodes, d => d.y);
+  const k = Math.max(.2, Math.min(1.5, .9 * Math.min(b.width / (X[1] - X[0] + 160), (b.height - 190) / (Y[1] - Y[0] + 80))));
+  const c = d3.zoomTransform(svg.node()), f = .12, k2 = c.k + (k - c.k) * f, tx = -(X[0] + X[1]) / 2 * k, ty = -(Y[0] + Y[1]) / 2 * k - 25;
+  svg.call(zoom.transform, d3.zoomIdentity.translate(c.x + (tx - c.x) * f, c.y + (ty - c.y) * f).scale(k2));
+}
+$("grow").onclick = () => tl ? tlStop() : tlStart();
+$("tx").onclick = () => tlStop();
+$("tp").onclick = () => tlPlay(!tl.play);
+$("ts").onclick = () => { tl.speed = tl.speed === 1 ? 2 : tl.speed === 2 ? .5 : 1; $("ts").textContent = String(tl.speed).replace(".", ",") + "×"; };
+$("tr").oninput = e => { tlPlay(false); tlShow(e.target.value / 1000); };
 
 // ---------- grafo ----------
 const svg = d3.select("#g"), root = svg.append("g"), gL = root.append("g"), gN = root.append("g");
-const zoom = d3.zoom().scaleExtent([.2, 4]).on("zoom", e => { root.attr("transform", e.transform); labels(e.transform.k); });
+const zoom = d3.zoom().scaleExtent([.2, 4]).on("zoom", e => { root.attr("transform", e.transform); if (tl && e.sourceEvent) tl.free = true; if (Math.abs(e.transform.k - kNow) > .01 * kNow) labels(e.transform.k); });
 svg.call(zoom).on("dblclick.zoom", null);
 const sim = d3.forceSimulation().force("link", d3.forceLink().id(d => d.id).distance(70).strength(.6)).force("charge", d3.forceManyBody().strength(-260)).force("x", d3.forceX().strength(.05)).force("y", d3.forceY().strength(.05)).force("col", d3.forceCollide(d => r(d) + 6));
 const r = d => d.cat === "ghost" ? 5 : Math.min(26, 6 + Math.sqrt(d.deg) * 3);
@@ -266,7 +380,7 @@ function draw(soft) {
   L.exit().remove(); L.enter().append("line").attr("class", "lk");
   const N = gN.selectAll("g.nd").data(graph.nodes, d => d.id);
   N.exit().remove();
-  const E = N.enter().append("g").attr("class", "nd").call(d3.drag()
+  const E = N.enter().append("g").attr("class", tl ? "nd born" : "nd").call(d3.drag()
     .on("start", (e, d) => { if (!e.active) sim.alphaTarget(.3).restart(); d.fx = d.x; d.fy = d.y; })
     .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
     .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }));
@@ -276,21 +390,22 @@ function draw(soft) {
   all.select("circle").attr("r", r).style("fill", d => col(d.cat));
   all.select("text").text(d => d.label).attr("x", d => r(d) + 5);
   sim.nodes(graph.nodes).on("tick", tick).on("end", fit); sim.force("link").links(graph.links);
-  sim.alpha(soft ? .15 : .8).restart(); labels(kNow); highlight();
+  sim.alpha(tl ? .3 : soft ? .15 : .8).restart(); labels(kNow); highlight();
 }
 function tick() {
+  if (tl && !tl.free) tlCam();
   gL.selectAll("line").attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
   gN.selectAll("g.nd").attr("transform", d => `translate(${d.x},${d.y})`);
 }
 let fitted = false;
 function fit() {
-  if (fitted || !graph.nodes.length) return; fitted = true;
+  if (tl || fitted || !graph.nodes.length) return; fitted = true;
   const b = $("g").getBoundingClientRect(), xs = graph.nodes.map(d => d.x), ys = graph.nodes.map(d => d.y);
   const x0 = Math.min(...xs) - 40, x1 = Math.max(...xs) + 200, y0 = Math.min(...ys) - 40, y1 = Math.max(...ys) + 40;
   const k = Math.max(.2, Math.min(1.5, .85 * Math.min(b.width / (x1 - x0), (b.height - 60) / (y1 - y0))));
   svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity.scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2 + 10));
 }
-function labels(k) { kNow = k; gN.selectAll("g.nd text").style("display", d => showLabel(d, k) ? null : "none"); }
+function labels(k) { kNow = k; gN.style("--fs", (11 / Math.min(1, k)).toFixed(1) + "px"); gN.selectAll("g.nd text").style("display", d => showLabel(d, k) ? null : "none"); }
 let near = new Set();
 function showLabel(d, k) { if (d.id === sel || near.has(d.id)) return true; if (graph.nodes.length < 80) return k > .7 || d.deg >= 3; return k > 1.8 || d.deg * k >= 9; }
 function neigh(id) { const s = new Set([id]); for (const l of graph.links) { const a = l.source.id || l.source, b = l.target.id || l.target; if (a === id) s.add(b); if (b === id) s.add(a); } return s; }
@@ -331,10 +446,10 @@ function setTab(t) {
 $("close").onclick = closePanel;
 $("act").onclick = () => tab === "atividade" ? closePanel() : setTab("atividade");
 svg.on("click", e => { if (!e.target.closest(".nd")) closePanel(); });
-$("center").onclick = () => { fitted = false; fit(); };
+$("center").onclick = () => { if (tl) { tl.free = false; sim.alpha(.3).restart(); return; } fitted = false; fit(); };
 function setFull(on) { document.body.classList.toggle("full", on); $("full").textContent = on ? "Mostrar tudo" : "Só o cérebro"; $("full").setAttribute("aria-pressed", on); if (on) closePanel(); }
 $("full").onclick = () => setFull(!document.body.classList.contains("full"));
-addEventListener("keydown", e => { if (e.key !== "Escape") return; if (e.target.id === "q" && $("q").value) return; if (!mainEl.classList.contains("solo")) closePanel(); else setFull(false); });
+addEventListener("keydown", e => { if (e.key !== "Escape") return; if (e.target.id === "q" && $("q").value) return; if (!mainEl.classList.contains("solo")) closePanel(); else if (tl) tlStop(); else setFull(false); });
 document.querySelector(".tabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) { oldView = null; setTab(b.dataset.t); } });
 
 function mdHTML(body, notePath) {
@@ -462,7 +577,7 @@ function askToken(msg) {
 }
 function stamp() { const a = $("ago"); if (!a || !lastLoad) return; const m = Math.round((Date.now() - lastLoad) / 60000); a.textContent = m < 1 ? "atualizado agora" : `atualizado há ${m} min`; }
 setInterval(stamp, 30000);
-setInterval(() => { if (document.visibilityState === "visible" && token && Date.now() - lastLoad > 45000) load(); }, 15000);
+setInterval(() => { if (document.visibilityState === "visible" && token && !tl && Date.now() - lastLoad > 45000) load(); }, 15000);
 
 $("refresh").addEventListener("click", () => load(true));
 let qt; $("q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(highlight, 120); });
